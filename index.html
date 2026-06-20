@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система анализа продаж</title>
+    
+    <link rel="icon" type="image/png" href="favicon.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js">
+    </script>
+    <style>
+        /* ПЕРЕМЕННЫЕ */
+        :root {
+            --bg-body: #f3f6fa;
+            --bg-container: #ffffff;
+            --bg-header: #f8faff;
+            --bg-form: #f7faff;
+            --bg-card: #f7faff;
+            --bg-table-header: #f2f7fd;
+            --border-color: #e4ebf3;
+            --text-primary: #0b1e33;
+            --text-secondary: #5a6f84;
+            --text-muted: #6a7f96;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+            --btn-primary: #1e3a5f;
+            --btn-primary-hover: #143049;
+            --btn-success: #1f8b4c;
+            --btn-success-hover: #16723e;
+            --btn-danger: #cf3e4a;
+            --btn-danger-hover: #b32d38;
+            --chart-bg: #fafdff;
+            --hover-row: #fafdff;
+            --input-border: #d3dde8;
+            --input-focus: #1e3a5f;
+            --btn-secondary: #6c757d;
+            --btn-secondary-hover: #5a6268;
+            --btn-warning: #d4a843;
+            --btn-warning-hover: #c49a38;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #12161c;
+            --bg-container: #1c222b;
+            --bg-header: #242c38;
+            --bg-form: #1f2732;
+            --bg-card: #1f2732;
+            --bg-table-header: #2a3442;
+            --border-color: #2e3a4a;
+            --text-primary: #e8edf3;
+            --text-secondary: #a0b3c9;
+            --text-muted: #889bb0;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --btn-primary: #4a7db5;
+            --btn-primary-hover: #5a8dc5;
+            --btn-success: #2a9d5a;
+            --btn-success-hover: #34b06a;
+            --btn-danger: #d9534f;
+            --btn-danger-hover: #e0605c;
+            --chart-bg: #1a222d;
+            --hover-row: #26303e;
+            --input-border: #3a4a5e;
+            --input-focus: #4a7db5;
+            --btn-secondary: #5a6a7a;
+            --btn-secondary-hover: #6a7a8a;
+            --btn-warning: #c4a030;
+            --btn-warning-hover: #d4b040;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-body);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 30px 20px;
+            transition: background 0.3s;
+        }
+
+        .container {
+            max-width: 1280px;
+            width: 100%;
+            background: var(--bg-container);
+            padding: 32px 38px 38px;
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px 24px;
+            background: var(--bg-header);
+            padding: 16px 28px;
+            border-radius: 18px;
+            margin-bottom: 28px;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .header-icon {
+            font-size: 28px; background: var(--bg-container);
+            width: 50px; height: 50px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 14px; border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+        .header-title h1 { font-size: 28px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.3px; }
+        .header-title p { font-size: 14px; color: var(--text-secondary); margin-top: 2px; }
+        .header-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+        .theme-toggle {
+            background: var(--bg-container); border: 1px solid var(--border-color);
+            border-radius: 40px; padding: 6px 14px; font-size: 14px;
+            cursor: pointer; color: var(--text-primary); transition: 0.2s;
+            font-family: inherit;
+        }
+        .theme-toggle:hover { border-color: var(--text-primary); }
+
+        .form-row {
+            display: flex; flex-wrap: wrap; align-items: flex-end;
+            justify-content: center; gap: 10px 12px;
+            background: var(--bg-form); padding: 14px 20px;
+            border-radius: 16px; margin-bottom: 28px;
+            border: 1px solid var(--border-color);
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 4px; flex: 1 1 120px; min-width: 100px; }
+        .form-group label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+        .form-group input {
+            padding: 8px 12px; border: 1px solid var(--input-border);
+            border-radius: 10px; font-size: 14px;
+            background: var(--bg-container); color: var(--text-primary);
+            transition: 0.2s; font-family: inherit; width: 100%;
+        }
+        .form-group input:focus {
+            outline: none; border-color: var(--input-focus);
+            box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+        }
+        .form-group input.error { border-color: var(--btn-danger); box-shadow: 0 0 0 3px rgba(207, 62, 74, 0.15); }
+        .form-error { font-size: 11px; color: var(--btn-danger); margin-top: 2px; display: none; }
+        .form-error.show { display: block; }
+
+        .btn {
+            border: none; padding: 10px 28px; border-radius: 40px;
+            font-size: 14px; font-weight: 500; cursor: pointer;
+            transition: 0.2s; font-family: inherit; color: white; flex-shrink: 0;
+        }
+        .btn-success { background: var(--btn-success); }
+        .btn-success:hover { background: var(--btn-success-hover); transform: translateY(-1px); box-shadow: 0 6px 14px rgba(31, 139, 76, 0.25); }
+        .btn-primary { background: var(--btn-primary); }
+        .btn-primary:hover { background: var(--btn-primary-hover); transform: translateY(-1px); }
+        .btn-danger { background: var(--btn-danger); }
+        .btn-danger:hover { background: var(--btn-danger-hover); }
+        .btn-secondary { background: var(--btn-secondary); }
+        .btn-secondary:hover { background: var(--btn-secondary-hover); transform: translateY(-1px); }
+        .btn-warning { background: var(--btn-warning); }
+        .btn-warning:hover { background: var(--btn-warning-hover); transform: translateY(-1px); }
+
+        .file-input-wrapper { position: relative; display: inline-block; }
+        .file-input-wrapper input[type="file"] {
+            position: absolute; left: 0; top: 0; opacity: 0;
+            width: 100%; height: 100%; cursor: pointer;
+        }
+
+        .tabs {
+            display: flex; gap: 4px; margin-bottom: 22px;
+            border-bottom: 2px solid var(--border-color); padding-bottom: 2px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 22px; border: none; background: transparent;
+            font-size: 15px; font-weight: 500; color: var(--text-muted);
+            cursor: pointer; border-radius: 12px 12px 0 0;
+            transition: 0.2s; font-family: inherit; position: relative;
+        }
+        .tab-btn:hover { color: var(--text-primary); background: var(--bg-form); }
+        .tab-btn.active { color: var(--text-primary); background: var(--bg-form); }
+        .tab-btn.active::after {
+            content: ''; position: absolute; bottom: -2px;
+            left: 20%; right: 20%; height: 3px;
+            background: var(--btn-primary); border-radius: 4px;
+        }
+
+        .tab-content { display: none; animation: fadeIn 0.25s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0.4; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        .stats { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 22px 0; justify-content: center; }
+        .card {
+            background: var(--bg-card); padding: 14px 16px; border-radius: 16px;
+            flex: 1 1 130px; border: 1px solid var(--border-color);
+            text-align: center; transition: 0.2s;
+        }
+        .card:hover { border-color: var(--text-muted); }
+        .card .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted); margin-bottom: 4px; }
+        .card .value { font-size: 20px; font-weight: 600; color: var(--text-primary); }
+        .card .value.small { font-size: 14px; line-height: 1.5; }
+        .card .value.green { color: var(--btn-success); }
+        .card .value.blue { color: var(--btn-primary); }
+
+        .chart-wrapper {
+            margin: 12px 0 18px 0; background: var(--chart-bg);
+            padding: 12px 8px 4px 8px; border-radius: 18px;
+            border: 1px solid var(--border-color);
+            transition: background 0.3s;
+        }
+        .chart-wrapper canvas { max-height: 280px; width: 100% !important; }
+
+        .chart-legend {
+            display: flex; justify-content: center; gap: 24px;
+            margin-top: 8px; font-size: 13px; color: var(--text-secondary);
+        }
+        .chart-legend-item { display: flex; align-items: center; gap: 8px; }
+        .chart-legend-line { width: 24px; height: 3px; border-radius: 2px; }
+        .chart-legend-line.solid { background: #1e3a5f; }
+        .chart-legend-line.dashed {
+            background: transparent;
+            border-top: 3px dashed #d4a843;
+            height: 0;
+        }
+
+        .table-title { font-size: 16px; font-weight: 500; margin: 16px 0 10px 0; color: var(--text-primary); text-align: center; }
+        .table-wrapper {
+            overflow-x: auto; border-radius: 16px; border: 1px solid var(--border-color);
+            background: var(--bg-container); text-align: left;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { background: var(--bg-table-header); text-align: left; padding: 10px 16px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--border-color); }
+        td { padding: 8px 16px; border-bottom: 1px solid var(--border-color); color: var(--text-primary); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: var(--hover-row); }
+        .empty-message { text-align: center; color: var(--text-muted); padding: 28px 0; font-size: 14px; }
+
+        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 14px 0 18px 0; }
+        .detail-card {
+            background: var(--bg-card); padding: 16px 18px; border-radius: 16px;
+            border: 1px solid var(--border-color); text-align: center; transition: 0.2s;
+        }
+        .detail-card:hover { border-color: var(--text-muted); }
+        .detail-card .label { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
+        .detail-card .value { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+        .detail-card .value.small { font-size: 18px; }
+        .detail-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        .toast {
+            position: fixed; bottom: 30px; right: 30px;
+            background: var(--bg-container); color: var(--text-primary);
+            padding: 14px 24px; border-radius: 14px;
+            border: 1px solid var(--border-color); box-shadow: var(--shadow);
+            font-size: 14px; font-weight: 500;
+            opacity: 0; transform: translateY(20px); transition: 0.3s; z-index: 999;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.error { border-color: var(--btn-danger); }
+        .toast.success { border-color: var(--btn-success); }
+
+        .table-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 12px 0 8px 0; }
+
+        @media (max-width: 700px) {
+            .container { padding: 18px 14px; }
+            .header { flex-direction: column; align-items: flex-start; padding: 14px 18px; }
+            .header-left { width: 100%; }
+            .header-title h1 { font-size: 22px; }
+            .header-actions { width: 100%; justify-content: flex-start; }
+            .form-row { flex-direction: column; align-items: stretch; }
+            .form-group { flex: unset; min-width: unset; }
+            .btn { width: 100%; text-align: center; }
+            .stats { flex-direction: column; }
+            .card { flex: unset; }
+            .tabs { justify-content: center; }
+            .tab-btn { padding: 8px 14px; font-size: 13px; }
+            .detail-grid { grid-template-columns: 1fr; }
+            .table-actions { flex-direction: column; }
+            .table-actions .btn { width: 100%; }
+        }
+        @media (max-width: 480px) {
+            .header-icon { width: 40px; height: 40px; font-size: 20px; }
+            .header-title h1 { font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+       
+	<!-- HEADER -->
+	<div class="header">
+    		<div class="header-left">
+        		<div class="header-title">
+            			<h1>Система анализа продаж</h1>
+            			<p>Учёт, аналитика и прогнозирование выручки</p>
+        		</div>
+    		</div>
+    		<div class="header-actions">
+        		<button class="theme-toggle" id="themeToggle">Тёмная</button>
+   		</div>
+	</div>
+
+        <!-- FORM -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="date">Дата</label>
+                <input type="date" id="date">
+                <div class="form-error" id="dateError">Дата не может быть в будущем</div>
+            </div>
+            <div class="form-group">
+                <label for="product">Товар</label>
+                <input type="text" id="product" placeholder="Название">
+                <div class="form-error" id="productError">Введите название товара</div>
+            </div>
+            <div class="form-group">
+                <label for="quantity">Количество</label>
+                <input type="number" id="quantity" placeholder="шт." min="1">
+                <div class="form-error" id="quantityError">Количество должно быть больше 0</div>
+            </div>
+            <div class="form-group">
+                <label for="price">Цена за 1 шт.</label>
+                <input type="number" id="price" placeholder="руб." min="0.01" step="0.01">
+                <div class="form-error" id="priceError">Цена должна быть больше 0</div>
+            </div>
+            <button class="btn btn-success" onclick="addSale()">Добавить</button>
+            <div class="file-input-wrapper">
+                <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">Загрузить Excel / CSV</button>
+                <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFileUpload(event)">
+            </div>
+        </div>
+
+        <!-- TABS -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="dashboard">Дашборд</button>
+            <button class="tab-btn" data-tab="analytics">Детальная аналитика</button>
+            <button class="tab-btn" data-tab="history">История</button>
+        </div>
+
+        <!-- TAB 1 -->
+        <div id="tab-dashboard" class="tab-content active">
+            <div class="stats" id="stats"></div>
+            <div class="chart-wrapper">
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div class="chart-legend">
+                <span class="chart-legend-item">
+                    <span class="chart-legend-line solid"></span> Фактические данные
+                </span>
+                <span class="chart-legend-item">
+                    <span class="chart-legend-line dashed"></span> Прогноз
+                </span>
+            </div>
+        </div>
+
+        <!-- TAB 2 -->
+        <div id="tab-analytics" class="tab-content">
+            <div class="detail-grid" id="detailStats">
+                <div class="detail-card"><div class="label">Средняя выручка (за день)</div><div class="value" id="meanValue">-</div><div class="sub">за всё время</div></div>
+                <div class="detail-card"><div class="label">Медианная выручка (за день)</div><div class="value" id="medianValue">-</div><div class="sub">за всё время</div></div>
+                <div class="detail-card"><div class="label">Дисперсия</div><div class="value small" id="varianceValue">-</div><div class="sub">разброс по дням</div></div>
+                <div class="detail-card"><div class="label">Стандартное отклонение</div><div class="value small" id="stdDevValue">-</div><div class="sub">от среднего</div></div>
+                <div class="detail-card"><div class="label">Минимум (за день)</div><div class="value" id="minValue">-</div><div class="sub">за всё время</div></div>
+                <div class="detail-card"><div class="label">Максимум (за день)</div><div class="value" id="maxValue">-</div><div class="sub">за всё время</div></div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="distributionChart"></canvas>
+            </div>
+            <p style="text-align:center; color:var(--text-muted); font-size:13px; margin-top:4px;">Распределение выручки по дням</p>
+        </div>
+
+        <!-- TAB 3 -->
+        <div id="tab-history" class="tab-content">
+            <div class="table-actions">
+                <button class="btn btn-warning" onclick="exportToExcel()">Экспорт в Excel</button>
+            </div>
+            <div class="table-title">История продаж</div>
+            <div class="table-wrapper">
+                <table id="salesTable">
+                    <thead><tr><th>Дата</th><th>Товар</th><th>Количество</th><th>Цена за 1 шт.</th><th>Сумма</th><th style="width:80px;"></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="toast" id="toast">Запись добавлена</div>
+
+    <script>
+        const API = "http://localhost:5232/api/sales";
+        let chart, distChart;
+        let currentTheme = 'light';
+
+        //УСТАНОВКА МАКСИМАЛЬНОЙ ДАТЫ 
+        document.getElementById('date').max = new Date().toISOString().split('T')[0];
+
+        //ТЕМА
+        document.getElementById('themeToggle').addEventListener('click', function() {
+            const themes = ['light', 'dark'];
+            const labels = ['Светлая', 'Тёмная'];
+            const idx = themes.indexOf(currentTheme);
+            const next = (idx + 1) % themes.length;
+            currentTheme = themes[next];
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            this.textContent = labels[next];
+        });
+
+ 
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                this.classList.add('active');
+                document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+                if (this.dataset.tab === 'dashboard') setTimeout(() => { if (chart) chart.resize(); }, 100);
+                if (this.dataset.tab === 'analytics') setTimeout(() => { if (distChart) distChart.resize(); }, 100);
+            });
+        });
+
+        function showToast(msg, type = '') {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast show ' + type;
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // ЗАГРУЗКА ДАННЫХ
+        async function loadData() {
+            await loadSales();
+            await loadStats();
+            await loadDetailedStats();
+            await loadForecastChart();
+        }
+
+        // ТАБЛИЦА
+        async function loadSales() {
+            const res = await fetch(API);
+            const sales = await res.json();
+            const tbody = document.querySelector("#salesTable tbody");
+            tbody.innerHTML = "";
+            if (sales.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="empty-message">Нет данных</td></tr>`;
+                return;
+            }
+            sales.forEach(sale => {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = new Date(sale.date).toLocaleDateString();
+                row.insertCell(1).innerText = sale.productName;
+                row.insertCell(2).innerText = sale.quantity;
+                row.insertCell(3).innerText = sale.price + ' руб.';
+                row.insertCell(4).innerText = sale.total + ' руб.';
+                const delCell = row.insertCell(5);
+                const delBtn = document.createElement("button");
+                delBtn.innerText = "Удалить";
+                delBtn.className = "btn btn-danger";
+                delBtn.style.padding = "4px 16px";
+                delBtn.style.fontSize = "12px";
+                delBtn.style.borderRadius = "40px";
+                delBtn.onclick = () => deleteSale(sale.id);
+                delCell.appendChild(delBtn);
+            });
+        }
+
+        //СТАТИСТИКА
+        async function loadStats() {
+            const res = await fetch(`${API}/stats`);
+            const data = await res.json();
+            document.getElementById("stats").innerHTML = `
+                <div class="card"><div class="label">Общая выручка</div><div class="value">${data.totalRevenue} руб.</div></div>
+                <div class="card"><div class="label">За 7 дней</div><div class="value green">${data.lastWeekRevenue} руб.</div></div>
+                <div class="card"><div class="label">Прогноз</div><div class="value blue">${data.forecast} руб.</div></div>
+                <div class="card"><div class="label">Топ-5 товаров</div><div class="value small">${data.topProducts.length ? data.topProducts.map(p => `${p.product}: ${p.total} руб.`).join('<br>') : '-'}</div></div>
+            `;
+        }
+
+        // ДЕТАЛЬНАЯ СТАТИСТИКА
+        async function loadDetailedStats() {
+            const res = await fetch(`${API}/detailed-stats`);
+            const data = await res.json();
+            document.getElementById('meanValue').innerText = data.mean + ' руб.';
+            document.getElementById('medianValue').innerText = data.median + ' руб.';
+            document.getElementById('varianceValue').innerText = data.variance + ' руб.²';
+            document.getElementById('stdDevValue').innerText = data.stdDev + ' руб.';
+            document.getElementById('minValue').innerText = data.min + ' руб.';
+            document.getElementById('maxValue').innerText = data.max + ' руб.';
+
+            if (data.count === 0) { if (distChart) distChart.destroy(); return; }
+
+            const resSales = await fetch(API);
+            const sales = await resSales.json();
+            const dailyMap = new Map();
+            sales.forEach(s => { const key = new Date(s.date).toDateString(); dailyMap.set(key, (dailyMap.get(key) || 0) + s.total); });
+            const sorted = Array.from(dailyMap.values()).sort((a, b) => a - b);
+
+            if (distChart) distChart.destroy();
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            distChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sorted.map((_, i) => 'День ' + (i + 1)),
+                    datasets: [{ label: 'Выручка за день', data: sorted, backgroundColor: 'rgba(30, 58, 95, 0.6)', borderColor: 'rgba(30, 58, 95, 0.9)', borderWidth: 1 }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.parsed.y + ' руб.' } } },
+                    scales: { y: { beginAtZero: true, grid: { color: '#eef3f8' }, ticks: { callback: v => v + ' руб.' } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 20, font: { size: 10 } } } }
+                }
+            });
+        }
+
+        // ГРАФИК С ПРОГНОЗОМ
+        async function loadForecastChart() {
+            const res = await fetch(`${API}/forecast-data`);
+            const data = await res.json();
+
+            if (chart) chart.destroy();
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+
+            const actualLabels = data.actual.map(d => d.date);
+            const actualData = data.actual.map(d => d.revenue);
+            const forecastLabels = data.forecast.map(d => d.date);
+            const forecastData = data.forecast.map(d => d.revenue);
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [...actualLabels, ...forecastLabels],
+                    datasets: [
+                        {
+                            label: 'Фактические данные',
+                            data: [...actualData, ...Array(forecastData.length).fill(null)],
+                            borderColor: '#1e3a5f',
+                            backgroundColor: 'rgba(30, 58, 95, 0.04)',
+                            tension: 0.25,
+                            pointBackgroundColor: '#1e3a5f',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            fill: false
+                        },
+                        {
+                            label: 'Прогноз',
+                            data: [...Array(actualData.length).fill(null), ...forecastData],
+                            borderColor: '#d4a843',
+                            borderDash: [6, 4],
+                            backgroundColor: 'rgba(212, 168, 67, 0.04)',
+                            tension: 0.25,
+                            pointBackgroundColor: '#d4a843',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#eef3f8' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // ДОБАВИТЬ (С ВАЛИДАЦИЕЙ)
+        async function addSale() {
+            const date = document.getElementById("date").value;
+            const product = document.getElementById("product").value.trim();
+            const quantity = parseInt(document.getElementById("quantity").value);
+            const price = parseFloat(document.getElementById("price").value);
+
+            // Сброс ошибок
+            document.querySelectorAll('.form-error').forEach(el => el.classList.remove('show'));
+            document.querySelectorAll('.form-group input').forEach(el => el.classList.remove('error'));
+
+            let hasError = false;
+
+            if (!date || new Date(date) > new Date()) {
+                document.getElementById('dateError').classList.add('show');
+                document.getElementById('date').classList.add('error');
+                hasError = true;
+            }
+            if (!product) {
+                document.getElementById('productError').classList.add('show');
+                document.getElementById('product').classList.add('error');
+                hasError = true;
+            }
+            if (isNaN(quantity) || quantity <= 0) {
+                document.getElementById('quantityError').classList.add('show');
+                document.getElementById('quantity').classList.add('error');
+                hasError = true;
+            }
+            if (isNaN(price) || price <= 0) {
+                document.getElementById('priceError').classList.add('show');
+                document.getElementById('price').classList.add('error');
+                hasError = true;
+            }
+
+            if (hasError) return;
+
+            const sale = { date, productName: product, quantity, price };
+
+            try {
+                const res = await fetch(API, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(sale)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    showToast('Ошибка: ' + (err.error || 'Неизвестная ошибка'), 'error');
+                    return;
+                }
+
+                loadData();
+                clearForm();
+                showToast('Продажа добавлена', 'success');
+            } catch (e) {
+                showToast('Ошибка соединения с сервером', 'error');
+            }
+        }
+
+        function clearForm() {
+            document.getElementById("date").value = "";
+            document.getElementById("product").value = "";
+            document.getElementById("quantity").value = "";
+            document.getElementById("price").value = "";
+            document.querySelectorAll('.form-error').forEach(el => el.classList.remove('show'));
+            document.querySelectorAll('.form-group input').forEach(el => el.classList.remove('error'));
+        }
+
+        // УДАЛИТЬ 
+        async function deleteSale(id) {
+            if (!confirm("Удалить запись?")) return;
+            await fetch(`${API}/${id}`, { method: "DELETE" });
+            loadData();
+            showToast('Запись удалена', 'success');
+        }
+
+        //  ЗАГРУЗКА EXCEL
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            showToast('Чтение файла...', '');
+            try {
+                const data = await file.arrayBuffer();
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet);
+                if (rows.length === 0) { showToast('Файл пуст', 'error'); return; }
+
+                const expected = ['Дата', 'Товар', 'Количество', 'Цена'];
+                const headers = Object.keys(rows[0]);
+                if (!expected.every(h => headers.includes(h))) {
+                    showToast('Ожидаются колонки: Дата, Товар, Количество, Цена', 'error');
+                    return;
+                }
+
+                let count = 0;
+                for (const row of rows) {
+                    let date = row['Дата'];
+                    const product = row['Товар']?.toString().trim();
+                    const quantity = parseInt(row['Количество']);
+                    const price = parseFloat(row['Цена']);
+                    if (!date || !product || isNaN(quantity) || isNaN(price)) continue;
+
+                    if (typeof date === 'number') {
+                        const d = new Date((date - 25569) * 86400 * 1000);
+                        date = d.toISOString().split('T')[0];
+                    } else if (date instanceof Date) {
+                        date = date.toISOString().split('T')[0];
+                    } else {
+                        date = date.toString();
+                        if (date.includes('.')) {
+                            const parts = date.split('.');
+                            if (parts.length === 3) date = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+                        }
+                    }
+                    await fetch(API, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ date, productName: product, quantity, price })
+                    });
+                    count++;
+                }
+                loadData();
+                showToast(`Загружено ${count} записей`, 'success');
+            } catch (e) {
+                showToast('Ошибка чтения файла', 'error');
+            }
+            event.target.value = '';
+        }
+
+        //ЭКСПОРТ В EXCEL
+        async function exportToExcel() {
+            const res = await fetch(API);
+            const sales = await res.json();
+            if (sales.length === 0) { showToast('Нет данных для экспорта', 'error'); return; }
+
+            const data = sales.map(s => ({
+                'Дата': new Date(s.date).toLocaleDateString(),
+                'Товар': s.productName,
+                'Количество': s.quantity,
+                'Цена за 1 шт.': s.price,
+                'Сумма': s.total
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Продажи');
+            XLSX.writeFile(wb, `sales_export_${new Date().toISOString().split('T')[0]}.xlsx`);
+            showToast('Экспорт выполнен', 'success');
+        }
+
+        // ─── СТАРТ ───
+        loadData();
+    </script>
+
+</body>
+</html>
